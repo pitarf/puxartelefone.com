@@ -49,6 +49,12 @@ export async function realizarConsulta(
     cleanQuery = digits;
   } else if (target === 'cpf' || target === 'cnpj') {
     cleanQuery = cleanQuery.replace(/\D/g, '');
+  } else if (target === 'email') {
+    const normalizedEmail = cleanQuery.trim().toLowerCase();
+    const blocked = await prisma.blockedData.findFirst({
+      where: { type: 'EMAIL', value: normalizedEmail }
+    });
+    if (blocked) isBlocked = true;
   } else if (target === 'placa') {
     cleanQuery = cleanQuery.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
   } else if (target === 'nome') {
@@ -71,6 +77,12 @@ export async function realizarConsulta(
 
     const blocked = await prisma.blockedData.findFirst({
       where: { type: 'NOME', value: normalizedName }
+    });
+    if (blocked) isBlocked = true;
+  } else if (target === 'email') {
+    const normalizedEmail = cleanQuery.trim().toLowerCase();
+    const blocked = await prisma.blockedData.findFirst({
+      where: { type: 'EMAIL', value: normalizedEmail }
     });
     if (blocked) isBlocked = true;
   } else if (target === 'placa') {
@@ -412,7 +424,13 @@ export async function realizarConsulta(
           return await consultaCpfPlus(cleanQuery, selectedModules);
         } else if (target === 'cnpj') {
           return await consultaCnpjPlus(cleanQuery, selectedModules);
-        } else if (target === 'placa') {
+        } else if (target === 'email') {
+    const normalizedEmail = cleanQuery.trim().toLowerCase();
+    const blocked = await prisma.blockedData.findFirst({
+      where: { type: 'EMAIL', value: normalizedEmail }
+    });
+    if (blocked) isBlocked = true;
+  } else if (target === 'placa') {
           return await consultaVeicular(cleanQuery, selectedModules);
         } else if (['email', 'telefone', 'nome'].includes(target)) {
           return await performSmartSearch(
@@ -502,12 +520,32 @@ export async function realizarConsulta(
         ? pData.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase()
         : null;
 
-      if (retCpf || retNome) {
+      // Extrai e-mails retornados pela API para checagem LGPD pós-consulta
+      const rawEmails: string[] = [];
+      const emailLists = [
+        apiResult.data.Emails?.lista,
+        apiResult.data.emails?.lista,
+        apiResult.data.Contato_e_Localizacao?.emails
+      ];
+      for (const list of emailLists) {
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            if (typeof item === 'string' && item.includes('@')) {
+              rawEmails.push(item.trim().toLowerCase());
+            } else if (item && typeof item === 'object' && typeof item.email === 'string') {
+              rawEmails.push(item.email.trim().toLowerCase());
+            }
+          }
+        }
+      }
+
+      if (retCpf || retNome || rawEmails.length > 0) {
         const isBlockedPost = await prisma.blockedData.findFirst({
           where: {
             OR: [
               ...(retCpf ? [{ type: 'CPF', value: retCpf }] : []),
-              ...(retNome ? [{ type: 'NOME', value: retNome }] : [])
+              ...(retNome ? [{ type: 'NOME', value: retNome }] : []),
+              ...(rawEmails.length > 0 ? [{ type: 'EMAIL', value: { in: rawEmails } }] : [])
             ]
           }
         });
