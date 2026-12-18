@@ -1,51 +1,60 @@
 'use client';
 
-import { useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
-import { FAQ_LIST, FaqItem } from '@/lib/faqData';
-export { FAQ_LIST };
-export type { FaqItem };
+import React, { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 
-export default function FaqAccordion() {
+export interface FaqItem {
+  question: string;
+  answer: string;
+}
+
+/**
+ * Accordion acessível para Perguntas Frequentes.
+ * Mantém todo o conteúdo das respostas presente no HTML inicial renderizado no servidor
+ * para garantir rastreamento e leitura completa por mecanismos de busca.
+ */
+export default function FaqAccordion({ items }: { items: FaqItem[] }) {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
+  const toggle = (index: number) => {
+    setOpenIndex((prev) => (prev === index ? null : index));
+  };
+
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-3.5 text-left">
-      {FAQ_LIST.map((faq, index) => {
+    <div className="divide-y divide-slate-200 border border-slate-200 rounded-2xl bg-white overflow-hidden">
+      {items.map((item, index) => {
         const isOpen = openIndex === index;
+        const panelId = `faq-panel-${index}`;
+        const buttonId = `faq-button-${index}`;
 
         return (
-          <div
-            key={index}
-            className="bg-white dark:bg-[#0F172A] border border-[#E2EAF0] dark:border-white/10 rounded-2xl overflow-hidden transition-all duration-200 shadow-xs"
-          >
-            <button
-              type="button"
-              onClick={() => setOpenIndex(isOpen ? null : index)}
-              aria-expanded={isOpen}
-              className="w-full px-6 py-4.5 flex items-center justify-between text-left font-bold text-[#172B3A] dark:text-white hover:text-[#0061D9] dark:hover:text-[#00B7C2] transition-colors focus:outline-none cursor-pointer"
-            >
-              <span className="pr-4 text-sm md:text-base leading-snug">{faq.question}</span>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-colors ${
-                isOpen ? 'bg-[#EFFBFC] text-[#0061D9]' : 'bg-[#F7FAFC] text-[#667784]'
-              }`}>
-                {isOpen ? (
-                  <ChevronUp className="w-4 h-4 text-[#0061D9]" />
-                ) : (
-                  <ChevronDown className="w-4 h-4 text-[#667784]" />
-                )}
-              </div>
-            </button>
-
-            {/* Mantemos visível ou com renderização acessível para SEO */}
+          <div key={item.question} className="text-left">
+            <h3 className="m-0">
+              <button
+                id={buttonId}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={panelId}
+                onClick={() => toggle(index)}
+                className="w-full px-5 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-4 text-left font-semibold text-slate-900 hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <span className="text-base">{item.question}</span>
+                <ChevronDown
+                  className={`w-5 h-5 text-slate-500 shrink-0 transition-transform duration-200 ${
+                    isOpen ? 'rotate-180 text-[#1D4ED8]' : ''
+                  }`}
+                />
+              </button>
+            </h3>
             <div
-              className={`transition-all duration-300 ease-in-out ${
-                isOpen ? 'block border-t border-[#E2EAF0] dark:border-white/10' : 'hidden'
+              id={panelId}
+              role="region"
+              aria-labelledby={buttonId}
+              className={`px-5 sm:px-6 pb-5 text-sm sm:text-base text-slate-600 leading-relaxed ${
+                isOpen ? 'block' : 'hidden'
               }`}
             >
-              <div className="px-6 py-4.5 text-[#667784] dark:text-slate-300 text-sm leading-relaxed bg-[#F7FAFC]/50 dark:bg-black/10">
-                {faq.answer}
-              </div>
+              {item.answer}
             </div>
           </div>
         );
