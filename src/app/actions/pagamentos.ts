@@ -43,7 +43,10 @@ export async function gerarPixRecarga(amount: number) {
     // Base URL: https://api.pushinpay.com.br/api
     // Valor deve ser em centavos (integer)
     const amountInCents = Math.round(amount * 100);
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+    const rawBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || 'https://puxartelefone.com').trim().replace(/\/$/, '');
+    const baseUrl = rawBaseUrl.startsWith('http://puxartelefone.com')
+      ? rawBaseUrl.replace('http://', 'https://')
+      : rawBaseUrl;
     const webhookUrl = `${baseUrl}/api/webhooks/pushinpay?token=${WEBHOOK_TOKEN}&txId=${transaction.id}`;
 
     console.log('📡 Chamando PushinPay...', { amountInCents, webhookUrl });
